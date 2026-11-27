@@ -1,0 +1,24 @@
+# 自定义 Google 生态补漏规则（配合 MetaCubeX/meta-rules-dat 的 geosite/google.mrs 使用）
+# 格式：Mihomo / Clash rule-provider (behavior: classical, format: yaml)
+# 说明：
+#   1. 99% 主流 Google / YouTube / Gemini / DeepMind / google-cn 域名已由官方 geosite/google.mrs 每日自动更新覆盖
+#   2. 本文件仅维护官方尚未收录的 Google 周边产品域名、精确匹配补全，以及通用兜底关键字
+#   3. 修改并 push 到 GitHub 后，OpenClash 内核会自动热更新（或在面板点击“刷新规则集”立即生效），无需重启、不断网
+
+payload:
+  # --- Google / Alphabet 旗下及周边官方域名（官方 geosite/google.mrs 未收录） ---
+  - DOMAIN-SUFFIX,abc.xyz
+  - DOMAIN-SUFFIX,waymo.com
+  - DOMAIN-SUFFIX,ampproject.org
+  - DOMAIN-SUFFIX,crbug.com
+  - DOMAIN-SUFFIX,getoutline.org
+  - DOMAIN-SUFFIX,androidtv.com
+  - DOMAIN-SUFFIX,chromeexperiments.com
+  - DOMAIN-SUFFIX,shattered.io
+  - DOMAIN-SUFFIX,app-measurement.net
+
+  # --- 补全官方仅精确匹配的域名（确保所有子域名也命中） ---
+  - DOMAIN-SUFFIX,recaptcha.net
+
+  # --- 通用兜底关键字（覆盖 google.ai / google.hk / google.us / googlegroups.com 等冷门或新上线 google.* 域名） ---
+  - DOMAIN-KEYWORD,google

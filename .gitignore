@@ -1,0 +1,12 @@
+# 本地机场订阅与敏感配置文件（含节点地址与密钥，严禁提交到公开仓库！）
+1a20852f3e8.yaml
+*.secret.yaml
+*.private.yaml
+subscriptions/
+local/
+
+# 系统与编辑器临时文件
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
