@@ -1,8 +1,8 @@
 # 自定义 Google 生态补漏规则（配合 MetaCubeX/meta-rules-dat 的 geosite/google.mrs 使用）
 # 格式：Mihomo / Clash rule-provider (behavior: classical, format: yaml)
 # 说明：
-#   1. 99% 主流 Google / YouTube / Gemini / DeepMind / google-cn 域名已由官方 geosite/google.mrs 每日自动更新覆盖
-#   2. 本文件仅维护官方尚未收录的 Google 周边产品域名、精确匹配补全，以及通用兜底关键字
+#   1. 主流 Google / YouTube / Gemini / DeepMind / google-cn 域名已由官方 geosite/google.mrs 每日自动更新覆盖
+#   2. 本文件维护官方尚未收录的 Google 周边产品域名、已核实的 Google Workspace .new 快捷入口、子域名补全与宽匹配兜底
 #   3. 修改并 push 到 GitHub 后，OpenClash 内核会自动热更新（或在面板点击“刷新规则集”立即生效），无需重启、不断网
 
 payload:
@@ -17,8 +17,20 @@ payload:
   - DOMAIN-SUFFIX,shattered.io
   - DOMAIN-SUFFIX,app-measurement.net
 
+  # --- Google Workspace .new 快捷入口（官方仅收录 docs/sheets/slides/meet.new，以下 8 个已实测跳转 Google 产品） ---
+  - DOMAIN,cal.new
+  - DOMAIN,forms.new
+  - DOMAIN,keep.new
+  - DOMAIN,sites.new
+  - DOMAIN,doc.new
+  - DOMAIN,sheet.new
+  - DOMAIN,spreadsheet.new
+  - DOMAIN,script.new
+
   # --- 补全官方仅精确匹配的域名（确保所有子域名也命中） ---
   - DOMAIN-SUFFIX,recaptcha.net
 
   # --- 通用兜底关键字（覆盖 google.ai / google.hk / google.us / googlegroups.com 等冷门或新上线 google.* 域名） ---
+  # 注意：该规则为宽匹配，域名中任意位置含 "google" 的第三方域名（如 google-login.example.org）也会命中 Google 组；
+  # 如偏好严格匹配、不接受任何第三方误命中，可注释掉下面这一行。
   - DOMAIN-KEYWORD,google
