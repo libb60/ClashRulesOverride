@@ -1,41 +1,45 @@
 # ClashRulesOverride
 
-面向 **OpenWrt OpenClash（v0.47.081+，支持 `[YAML]` 覆写模块）+ Mihomo 内核** 的 Google 全服务分流覆写配置。
+面向 **OpenWrt OpenClash（v0.47.081+，支持 `[YAML]` + `[Overwrite]` 覆写模块）+ Mihomo 内核** 的统一策略与 DNS 覆写配置。
 
 ## 核心特性
 
-* **全量覆盖**：使用官方 [`MetaCubeX/meta-rules-dat`](https://github.com/MetaCubeX/meta-rules-dat)（`meta` 分支）的 `geosite/google.mrs`（已完整涵盖 Google、YouTube、Gemini、DeepMind、`google-cn`）+ `asn/AS15169.mrs`（纯 Google 核心 ASN，不误伤托管在 GCP 上的 Claude IP）+ 本仓库自定义补漏规则。
-* **每日自动更新，0 重启、0 断网**：所有规则均通过 Mihomo 原生 `rule-providers`（`interval: 86400`）在后台静默拉取并内存热重载，无需重启 OpenClash。
-* **易于长期维护**：以后发现漏网的 Google 域名，只需编辑 [`rules/google-custom.yaml`](rules/google-custom.yaml) 并推送到 GitHub，路由器会自动热更新（也可在控制面板点击“刷新规则集”立即生效）。
-* **干净接管原订阅**：将原订阅中的 `🤖 Gemini` 策略组直接覆写为 `Google` 组，自动清理旧引用规则，并将 Google 分流置顶，压制原订阅误分到直连的谷歌域名。
+* **Google 全服务统一分流**：新建专属 **`Google`** 策略组（自动排除机场到期/重置提示假节点；无论机场订阅是否已删除 `🤖 Gemini` 组均完全兼容），接入：
+  * 官方 [`MetaCubeX/meta-rules-dat`](https://github.com/MetaCubeX/meta-rules-dat)（`meta` 分支）`geosite/google.mrs`（完整涵盖 Google、YouTube、Gemini、DeepMind、`google-cn`）
+  * 官方 `asn/AS15169.mrs`（纯 Google 核心 ASN，不含 GCP 客户段 `AS396982`，不误伤 Claude 专属 IP）
+  * 本仓库自定义补漏规则 [`rules/google-custom.yaml`](rules/google-custom.yaml)
+* **每日自动更新，0 重启、0 断网**：所有远端规则均走 Mihomo 原生 `rule-providers`（`interval: 86400`）后台静默热重载；`[General]` 设置 `RESTART = false`。
+* **统一策略与 DNS 分流**（合并自原 `openclash-policy-and-dns.conf`）：
+  * 增强 `🐟 漏网之鱼` 策略组（`include-all: true`、剔除假节点，支持选择 `🚀 节点选择`、`DIRECT`、`🤖 Claude`、`Google`）
+  * Google 域名 DNS 走 `https://cloudflare-dns.com/dns-query#Google`
+  * Claude 域名 DNS 走 `https://cloudflare-dns.com/dns-query#🤖 Claude`
+  * 未命中显式规则 / 非 `google-custom` / 非 `google-domain` / 非 `GEOSITE,private|cn` 的兜底域名 DNS 走 `tls://1.1.1.1:853#🐟 漏网之鱼&disable-reuse=true`
+  * 纯 IP 直连规则自动追加 `NOT,((DOMAIN-REGEX,.+))` 限制并在 `MATCH` 前插入 `GEOSITE,private,DIRECT` 与 `GEOSITE,cn,🎯 全球直连`
 
 ## 目录结构
 
 ```text
 .
 ├── overwrite/
-│   └── google-override.yaml   # OpenClash 覆写模块（[General] + [YAML]）
+│   └── openclash-policy-and-dns.conf  # 合并后的统一 OpenClash 覆写模块（[General] + [YAML] + [Overwrite]）
 ├── rules/
-│   └── google-custom.yaml     # 自定义 Google 补漏规则（Mihomo classical YAML）
-└── .gitignore                 # 忽略本地敏感订阅文件，防止节点信息泄漏
+│   └── google-custom.yaml             # 自定义 Google 补漏规则（Mihomo classical YAML）
+└── .gitignore                         # 忽略本地敏感机场订阅文件，防止节点信息泄漏
 ```
 
 ## OpenClash 使用步骤
 
-1. 打开 OpenWrt 后台 → **服务 → OpenClash → 覆写设置 → 覆写模块**（或 **插件设置 → 覆写模块**，视版本菜单位置）。
-2. 新建一个覆写模块（或通过 URL 订阅本仓库的 `overwrite/google-override.yaml` Raw 链接），填入 [`overwrite/google-override.yaml`](overwrite/google-override.yaml) 的内容并启用。
-3. 保存并应用配置（仅首次启用需要重启一次 OpenClash）。
-4. 验证生效：
-   * 打开 MetaCubeXD / Yacd 面板，确认 `🤖 Gemini` 组已变为 **`Google`** 组，且只包含真实节点（无到期/重置假节点）；
-   * 在面板「规则」页确认 `google-domain`、`google-ip`、`google-custom` 三个规则集加载正常；
-   * 在 `Google` 组选择你希望固定用于 Google 服务的节点即可。
+1. 打开 OpenWrt 后台 → **服务 → OpenClash → 覆写模块**。
+2. 替换或新建覆写模块，使用本仓库的合并覆写模块：
+   * **远程订阅 Raw 链接**：`https://raw.githubusercontent.com/libb60/ClashRulesOverride/main/overwrite/openclash-policy-and-dns.conf`
+   * 或直接复制 [`overwrite/openclash-policy-and-dns.conf`](overwrite/openclash-policy-and-dns.conf) 全文粘入本地模块。
+3. 启用该覆写模块（**停用旧的单独覆写模块，避免重复执行**），保存并应用配置（仅首次启用需要重启一次 OpenClash）。
+4. 打开控制面板核对：
+   * 策略组列表中出现 **`Google`** 组（且不再有旧的 `🤖 Gemini` 组，无到期/重置假节点）；
+   * 规则集页面可见 `google-domain`、`google-ip`、`google-custom`、`local-claude-dns-domains`、`local-fallback-dns-excluded`、`local-fallback-dns-domains` 全部正常加载；
+   * 在 **`Google`** 组里选定你想固定使用的节点即可。
 
 ## 日常维护
 
-* **上游规则**：官方每日 06:30（UTC+8）自动构建，OpenClash 每 24 小时后台热更新，无需任何操作。
-* **新增自定义域名**：编辑 `rules/google-custom.yaml` → `git push` → 等待自动热更新，或在控制面板点击刷新 `google-custom` 规则集（全程不断网）。
-
-## 注意事项
-
-* 如果路由器开启了 **绕过大陆 IP**，建议在「绕过大陆 IP 排除列表」中加入 `google.cn`、`googleapis.cn`，并保持 **Fake-IP 模式**，避免国内可达的谷歌镜像域名绕过规则引擎。
-* 如果路由器拉取 `raw.githubusercontent.com` 较慢，可将覆写模块中的 URL 替换为 `https://cdn.jsdelivr.net/gh/...` 或在各 `rule-provider` 下添加 `proxy: "🚀 节点选择"`。
+* **上游 Google 规则**：官方每日 06:30（UTC+8）自动构建，OpenClash 每 24 小时后台热更新，无需操作。
+* **新增自定义 Google 域名**：直接修改 [`rules/google-custom.yaml`](rules/google-custom.yaml) 并 `git push` → 无需登录路由器、无需重启 OpenClash，内核自动热更新（急用可在面板点击刷新 `google-custom`）。

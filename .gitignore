@@ -1,7 +1,10 @@
 # 本地机场订阅与敏感配置文件（含节点地址与密钥，严禁提交到公开仓库！）
 1a20852f3e8.yaml
+1a230dc6993.yaml
+1a*.yaml
 *.secret.yaml
 *.private.yaml
+*.sub.yaml
 subscriptions/
 local/
 
