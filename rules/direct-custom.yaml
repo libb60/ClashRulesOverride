@@ -1,0 +1,14 @@
+# 自定义直连域名规则（双端共享：OpenClash + Clash Party）
+# 格式：Mihomo / Clash rule-provider (behavior: classical, format: yaml)
+# 说明：
+#   1. 规则走 DIRECT 直连，并会被主覆写逻辑自动排除出「🐟 漏网之鱼」DNS（使用默认国内 DNS 解析）
+#   2. 修改并 push 到 GitHub 后，OpenClash 与 Clash Party 内核会自动热更新（也可在面板一键刷新），无需重启、不断网
+#   3. 注：GEOSITE,onedrive（双端）与 Windows 进程直连规则（仅 Clash Party）写在对应覆写脚本的置顶规则中
+
+payload:
+  # --- Bing 直连（压制原订阅中指向 🎲bing / 🚀 节点选择 的规则） ---
+  - DOMAIN-SUFFIX,bing.com
+  - DOMAIN-SUFFIX,bing.net
+  - DOMAIN-SUFFIX,bingapis.com
+  - DOMAIN-SUFFIX,bing.com.cn
+  - DOMAIN-SUFFIX,bingads.com

@@ -1,11 +1,13 @@
-// Clash Party (Mihomo Party) 覆写脚本：Google 全服务分流 + 统一策略与 DNS 分流
-// 适用环境：Clash Party v2.x + Mihomo v1.19+（已针对 v2.0.5 / Mihomo v1.19.34 适配）
-// 与 overwrite/openclash-policy-and-dns.conf 保持 1:1 逻辑一致，并与 OpenClash 共享 rules/google-custom.yaml。
+// Clash Party (Mihomo Party) 覆写脚本：Windows 进程直连 + Google 全服务分流 + 统一策略与 DNS 分流
+// 适用环境：Clash Party v2.x + Mihomo v1.19+（已针对 Windows v2.0.5 / Mihomo v1.19.34 适配）
+// 与 overwrite/openclash-policy-and-dns.conf 保持核心分流/DNS 逻辑 1:1 一致，并共享 rules/google-custom.yaml 与 rules/direct-custom.yaml；
+// 额外针对 Windows 桌面端开启 find-process-mode: strict，并置顶微软“手机连接”与 OneDrive 进程直连。
 //
 // 使用注意：
-//   1. 请保持 Clash Party 左侧「DNS 覆写」关闭，避免覆盖本脚本注入的 dns.nameserver-policy
-//   2. 确认「外部资源」中 GeoSite 数据库已正常加载（供 GEOSITE,private / GEOSITE,cn 使用）
-//   3. 在「覆写」中导入本脚本后，到「订阅管理」→ 对应订阅 →「编辑信息」绑定本覆写（或设为全局覆写）
+//   1. 启用本脚本后，请停用或删除旧的「自定义规则」YAML 覆写（其全部规则已合并进本主流程）
+//   2. 请保持 Clash Party 左侧「DNS 覆写」关闭，避免覆盖本脚本注入的 dns.nameserver-policy
+//   3. 确认「外部资源」中 GeoSite 数据库已正常加载（供 GEOSITE,onedrive / private / cn 使用）
+//   4. 在「覆写」中导入本脚本后，可开启「全局启用」或在「订阅管理」→ 对应订阅 →「编辑信息」绑定本覆写
 
 const EXCLUDE_INFO_FILTER = "(?i)到期|重置|订阅|流量|官网|剩余|expire|traffic|update";
 const GOOGLE_GROUP = "Google";
@@ -15,7 +17,18 @@ const FISH_GROUP = "🐟 漏网之鱼";
 const DIRECT_GROUP = "🎯 全球直连";
 const MAIN_GROUP = "🚀 节点选择";
 
-const GOOGLE_TOP_RULES = [
+// 置顶规则：Windows 专属进程直连 + 通用直连（OneDrive / Bing）+ Google 全服务分流
+const TOP_RULES = [
+  // 1. 微软“手机连接”直连（Windows 进程）
+  "PROCESS-NAME,PhoneExperienceHost.exe,DIRECT",
+  "PROCESS-NAME,CrossDeviceService.exe,DIRECT",
+  "PROCESS-NAME,YourPhone.exe,DIRECT",
+  // 2. OneDrive 直连（进程 + GeoSite）
+  "PROCESS-NAME,OneDrive.exe,DIRECT",
+  "GEOSITE,onedrive,DIRECT",
+  // 3. 自定义直连规则集（Bing 直连等，双端共享热更新）
+  "RULE-SET,direct-custom,DIRECT",
+  // 4. Google 全服务专属分流（双端共享热更新）
   "RULE-SET,google-custom,Google",
   "RULE-SET,google-domain,Google",
   "RULE-SET,google-ip,Google,no-resolve",
@@ -46,6 +59,9 @@ function main(config) {
   if (!config || typeof config !== "object") {
     return config;
   }
+
+  // 0. Windows 桌面端开启严格进程识别，使上方 .exe PROCESS-NAME 直连规则生效
+  config["find-process-mode"] = "strict";
 
   // 1. 策略组处理：新建纯净 Google 组 + 增强 🐟 漏网之鱼 + 清理旧 🤖 Gemini + 剔除失效引用
   const rawGroups = Array.isArray(config["proxy-groups"]) ? config["proxy-groups"] : [];
@@ -90,11 +106,21 @@ function main(config) {
 
   config["proxy-groups"] = mergedGroups;
 
-  // 2. 合并规则集提供者（Google 远端热更新 + 内联 DNS 规则集）
+  // 2. 合并规则集提供者（自定义直连 + Google 远端热更新 + 内联 DNS 规则集）
   const providers =
     config["rule-providers"] && typeof config["rule-providers"] === "object"
       ? config["rule-providers"]
       : {};
+
+  // 自定义直连规则（含 Bing 直连等，与 OpenClash 共用本仓库同一文件，修改 push 后双端热更新）
+  providers["direct-custom"] = {
+    type: "http",
+    behavior: "classical",
+    format: "yaml",
+    url: "https://raw.githubusercontent.com/libb60/ClashRulesOverride/main/rules/direct-custom.yaml",
+    path: "./ruleset/direct-custom.yaml",
+    interval: 86400,
+  };
 
   // Google 全量核心域名（官方已 100% 包含 youtube / google-cn / google-gemini / google-deepmind）
   providers["google-domain"] = {
@@ -145,15 +171,15 @@ function main(config) {
 
   config["rule-providers"] = providers;
 
-  // 3. 清理旧 🤖 Gemini 规则并置顶 Google 全量规则
+  // 3. 清理旧 🤖 Gemini 规则并置顶直连与 Google 全量规则
   const rawRules = Array.isArray(config.rules) ? config.rules : [];
   const geminiRuleRe = /,🤖 Gemini$/;
-  const topSet = new Set(GOOGLE_TOP_RULES);
+  const topSet = new Set(TOP_RULES);
   const cleanedRules = rawRules.filter((rule) => {
     const text = String(rule);
     return !geminiRuleRe.test(text) && !topSet.has(text);
   });
-  let rules = [...GOOGLE_TOP_RULES, ...cleanedRules];
+  let rules = [...TOP_RULES, ...cleanedRules];
 
   // 4. 生成 Claude 专属 DNS 域名集合（local-claude-dns-domains）
   const claudeKinds = new Set(["DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-WILDCARD"]);
